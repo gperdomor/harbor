@@ -1,0 +1,7 @@
+-- This directory is mounted into Postgres at /docker-entrypoint-initdb.d
+-- Any .sql files here will be executed on first run (when data volume is empty).
+--
+-- Example: create additional databases
+--
+-- CREATE DATABASE myapp;
+-- CREATE DATABASE myapp_test;

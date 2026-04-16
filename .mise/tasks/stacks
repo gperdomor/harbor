@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#MISE description="List available stacks"
+set -euo pipefail
+
+TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$TASK_DIR/../helpers/compose.sh"
+
+echo "Available stacks:"
+for stack in "${AVAILABLE_STACKS[@]}"; do
+  echo "  - $stack"
+done
