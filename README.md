@@ -40,7 +40,7 @@ mise run up cache database
 | Stack           | Service       | Ports (default)     | UI / Dashboard                            |
 | --------------- | ------------- | ------------------- | ----------------------------------------- |
 | `cache`         | Valkey 8      | `6379`              | —                                         |
-| `database`      | PostgreSQL 17 | `5432`              | —                                         |
+| `database`      | PostgreSQL 18 | `5432`              | —                                         |
 | `queue`         | RabbitMQ 4    | `5672`, `15672`     | [localhost:15672](http://localhost:15672) |
 | `observability` | Grafana LGTM  | `3000`, `4317/4318` | [localhost:3000](http://localhost:3000)   |
 | `traefik`       | Traefik v3    | `80`, `443`, `8080` | [localhost:8080](http://localhost:8080)   |
