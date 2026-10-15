@@ -1,0 +1,33 @@
+services:
+  openobserve:
+    image: o2cr.ai/openobserve/openobserve:v1.0.4
+    container_name: openobserve
+    restart: unless-stopped
+    depends_on:
+      - traefik
+    networks:
+      - proxy
+    # ports:
+    #   - "5080:5080" # Web UI - Disabled since is exposed from traefik
+    environment:
+      ZO_DATA_DIR: "/data"
+      ZO_ROOT_USER_EMAIL: ${ZO_EMAIL:-admin@example.com}
+      ZO_ROOT_USER_PASSWORD: ${ZO_PASSWORD:-Password123!}
+    volumes:
+      - openobserve-data:/data
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+      # Dashboard router
+      - "traefik.http.routers.openobserve.rule=Host(`openobserve.local.dev`)"
+      - "traefik.http.routers.openobserve.entrypoints=websecure"
+      - "traefik.http.services.openobserve.loadbalancer.server.port=5080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 1g
+
+volumes:
+  openobserve-data:

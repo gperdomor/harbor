@@ -1,43 +1,35 @@
 services:
   otel-lgtm:
-    image: grafana/otel-lgtm:0.24.0
-    container_name: harbor-otel-lgtm
+    image: grafana/otel-lgtm:0.35.0
+    container_name: otel-lgtm
     restart: unless-stopped
+    depends_on:
+      - traefik
+    networks:
+      - proxy
     ports:
-      - "${GRAFANA_PORT:-3000}:3000" # Grafana UI
-      - "${OTEL_GRPC_PORT:-4317}:4317" # OTLP gRPC
-      - "${OTEL_HTTP_PORT:-4318}:4318" # OTLP HTTP
+      # - "3000:3000" # Grafana UI - Disabled since is exposed from traefik
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP
     environment:
+      # ENABLE_LOGS_ALL: "true"
       GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
     volumes:
-      - grafana-data:/var/lib/grafana
-    networks:
-      - harbor
-    healthcheck:
-      test:
-        [
-          "CMD-SHELL",
-          "wget -q -O /dev/null http://localhost:3000/api/health || exit 1",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 30s
+      - otel-lgtm-data:/data
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+      # Dashboard router
+      - "traefik.http.routers.otel-lgtm.rule=Host(`grafana.local.dev`)"
+      - "traefik.http.routers.otel-lgtm.entrypoints=websecure"
+      - "traefik.http.services.otel-lgtm.loadbalancer.server.port=3000"
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-    deploy:
-      resources:
-        limits:
-          memory: 1G
-
-networks:
-  harbor:
-    external: true
+    mem_limit: 1g
 
 volumes:
-  grafana-data:
-    external: true
+  otel-lgtm-data:

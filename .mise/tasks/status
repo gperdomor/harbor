@@ -5,5 +5,4 @@ set -euo pipefail
 TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TASK_DIR/../helpers/compose.sh"
 
-cmd=$(build_compose_cmd)
-eval "$cmd ps"
+compose ps

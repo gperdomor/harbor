@@ -1,0 +1,35 @@
+services:
+  mailpit:
+    image: axllent/mailpit:v1.31
+    container_name: mailpit
+    restart: unless-stopped
+    depends_on:
+      - traefik
+    networks:
+      - proxy
+    ports:
+      - "1025:1025" # SMTP Port
+      # - "8025:8025" # UI Port - Disabled since is exposed from traefik
+    environment:
+      TZ: America/Santiago
+      MP_SMTP_AUTH_ACCEPT_ANY: "true"
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+      MP_UI_AUTH: "${MAILPIT_USER:-admin}:${MAILPIT_PASSWORD:-admin}"
+    volumes:
+      - mailpit-data:/data
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+      # Dashboard router
+      - "traefik.http.routers.mailpit.rule=Host(`mailpit.local.dev`)"
+      - "traefik.http.routers.mailpit.entrypoints=websecure"
+      - "traefik.http.services.mailpit.loadbalancer.server.port=8025"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 256m
+
+volumes:
+  mailpit-data:

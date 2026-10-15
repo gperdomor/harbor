@@ -1,0 +1,37 @@
+services:
+  rustfs:
+    image: rustfs/rustfs:1.0.1
+    container_name: rustfs
+    restart: unless-stopped
+    depends_on:
+      - traefik
+    networks:
+      - proxy
+    ports:
+      - "9000:9000" # API Port
+      # - "9001:9001" # Web Console - Disabled since is exposed from traefik
+    environment:
+      RUSTFS_ACCESS_KEY: ${RUSTFS_ACCESS_KEY:-admin}
+      RUSTFS_SECRET_KEY: ${RUSTFS_SECRET_KEY:-admin}
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_OBS_LOGGER_LEVEL: error
+    volumes:
+      - rustfs-data:/data
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+      # Dashboard router
+      - "traefik.http.routers.rustfs.rule=Host(`rustfs.local.dev`)"
+      - "traefik.http.routers.rustfs.entrypoints=websecure"
+      - "traefik.http.services.rustfs.loadbalancer.server.port=9001"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 512m
+
+volumes:
+  rustfs-data:

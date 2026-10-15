@@ -2,3 +2,16 @@ min_version = "2025.1.0"
 
 [task_config]
 dir = "{{config_root}}"
+
+[tasks.generate-certs]
+description = "Generate local certificates using mkcert"
+dir = "config/certs"
+run = """
+if ! command -v mkcert &> /dev/null; then
+  echo "mkcert not found. Installing..."
+  brew install mkcert
+  mkcert -install
+fi
+mkcert -key-file key.pem -cert-file cert.pem *.local.dev *.local.app localhost *.localhost 127.0.0.1 ::1
+echo "Certificates generated in config/certs/"
+"""

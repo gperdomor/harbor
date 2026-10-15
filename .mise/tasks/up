@@ -5,10 +5,9 @@ set -euo pipefail
 TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TASK_DIR/../helpers/compose.sh"
 
-ensure_network_and_volumes
-
-cmd=$(build_compose_cmd "$@")
+services=$(resolve_services "$@")
 echo "Starting services..."
-eval "$cmd up -d"
+# shellcheck disable=SC2086 # word-split service names on purpose
+compose up -d $services
 echo ""
-eval "$cmd ps"
+compose ps $services

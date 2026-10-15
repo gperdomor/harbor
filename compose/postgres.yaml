@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    container_name: postgres
+    restart: unless-stopped
+    shm_size: 128mb
+    depends_on:
+      - traefik
+    networks:
+      - proxy
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-admin}
+      POSTGRES_DB: ${POSTGRES_DB:-harbor}
+    volumes:
+      - postgres-data:/var/lib/postgresql/18/docker
+      - ../config/postgres/init:/docker-entrypoint-initdb.d
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 512m
+
+  adminer:
+    image: adminer:6.1.1
+    container_name: adminer
+    restart: unless-stopped
+    networks:
+      - proxy
+    # ports:
+    #   - "8080:8080" - Disabled since is exposed from traefik
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+      # Dashboard router
+      - "traefik.http.routers.adminer.rule=Host(`adminer.local.dev`)"
+      - "traefik.http.routers.adminer.entrypoints=websecure"
+    mem_limit: 128m
+
+volumes:
+  postgres-data:

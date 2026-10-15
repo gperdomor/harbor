@@ -1,38 +1,70 @@
 services:
   traefik:
-    image: traefik:v3
-    container_name: harbor-traefik
+    image: traefik:v3.7
+    container_name: traefik
     restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      # Connect to the 'traefik_proxy' overlay network for inter-container communication across nodes
+      - proxy
     ports:
-      - "${TRAEFIK_HTTP_PORT:-80}:80"
-      - "${TRAEFIK_HTTPS_PORT:-443}:443"
-      - "${TRAEFIK_DASHBOARD_PORT:-8080}:8080"
-    environment:
-      TRAEFIK_API_INSECURE: "true"
-      TRAEFIK_PROVIDERS_DOCKER: "true"
-      TRAEFIK_PROVIDERS_DOCKER_NETWORK: harbor
-      TRAEFIK_PROVIDERS_DOCKER_EXPOSEDBYDEFAULT: "false"
-      TRAEFIK_ENTRYPOINTS_WEB_ADDRESS: ":80"
-      TRAEFIK_ENTRYPOINTS_WEBSECURE_ADDRESS: ":443"
+      - "80:80"
+      # - "8080:8080" # Web Dashboard - Disabled since is exposed from traefik
+      - "443:443"
+      - "6379:6379" # Used by redis router
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
-    networks:
-      - harbor
-    healthcheck:
-      test: ["CMD", "traefik", "healthcheck", "--ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+      - ../config/certs:/certs:ro
+      - ../config/traefik/dynamic:/dynamic:ro
+    command:
+      # EntryPoints
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.web.http.redirections.entrypoint.to=websecure"
+      - "--entrypoints.web.http.redirections.entrypoint.scheme=https"
+      - "--entrypoints.web.http.redirections.entrypoint.permanent=true"
+      - "--entrypoints.websecure.address=:443"
+      - "--entrypoints.websecure.http.tls=true"
+      - "--entrypoints.valkey.address=:6379"
+
+      # Attach the static configuration tls.yaml file that contains the tls configuration settings
+      - "--providers.file.filename=/dynamic/tls.yaml"
+
+      # Providers
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--providers.docker.network=proxy"
+
+      # API & Dashboard
+      - "--api.dashboard=true"
+      - "--api.insecure=false"
+
+      # Observability
+      - "--log.level=INFO"
+      - "--accesslog=true"
+      - "--metrics.prometheus=true"
+
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+
+      # Dashboard router
+      - "traefik.http.routers.dashboard.rule=Host(`traefik.local.dev`)"
+      - "traefik.http.routers.dashboard.entrypoints=websecure"
+      - "traefik.http.routers.dashboard.service=api@internal"
+      - "traefik.http.routers.dashboard.tls=true"
+
+      # Basic‑auth middleware
+      - "traefik.http.middlewares.dashboard-auth.basicauth.users=${TRAEFIK_AUTH:-admin:$$apr1$$jQ/ZVJlM$$lzYm6d3jgYeSXN6X3o5hO0}"
+      - "traefik.http.routers.dashboard.middlewares=dashboard-auth@docker"
+
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
-    deploy:
-      resources:
-        limits:
-          memory: 256M
+    mem_limit: 256m
 
 networks:
-  harbor:
-    external: true
+  proxy:
+    name: proxy

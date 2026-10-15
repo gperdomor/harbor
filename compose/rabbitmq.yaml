@@ -1,0 +1,34 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4.3-management-alpine
+    container_name: rabbitmq
+    restart: unless-stopped
+    depends_on:
+      - traefik
+    networks:
+      - proxy
+    ports:
+      - "5672:5672"
+      # - "15672:15672" - Management Console - Disabled since is exposed from traefik
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-admin}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-admin}
+      RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-harbor}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    labels:
+      # Enable self‑routing
+      - "traefik.enable=true"
+      # Dashboard router
+      - "traefik.http.routers.rabbitmq.rule=Host(`rabbitmq.local.dev`)"
+      - "traefik.http.routers.rabbitmq.entrypoints=websecure"
+      - "traefik.http.services.rabbitmq.loadbalancer.server.port=15672"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    mem_limit: 512m
+
+volumes:
+  rabbitmq-data:

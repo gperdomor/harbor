@@ -3,14 +3,12 @@
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 COMPOSE_DIR="$REPO_ROOT/compose"
-BASE_FILE="$REPO_ROOT/compose.yaml"
+BASE_FILE="$REPO_ROOT/docker-compose.yaml"
 
 # Detect container runtime: prefer docker, fall back to podman
 if command -v docker &>/dev/null && docker info &>/dev/null; then
-  CONTAINER_ENGINE="docker"
   COMPOSE_CMD="docker compose"
 elif command -v podman &>/dev/null && podman info &>/dev/null; then
-  CONTAINER_ENGINE="podman"
   if command -v podman-compose &>/dev/null; then
     COMPOSE_CMD="podman-compose"
   else
@@ -25,41 +23,27 @@ else
   exit 1
 fi
 
-AVAILABLE_STACKS=(cache database queue observability traefik caddy mail storage)
+# One stack per file in compose/ (e.g. compose/postgres.yaml -> postgres)
+AVAILABLE_STACKS=()
+for file in "$COMPOSE_DIR"/*.yaml; do
+  AVAILABLE_STACKS+=("$(basename "$file" .yaml)")
+done
 
-build_compose_cmd() {
-  local stacks=("$@")
-  local cmd="$COMPOSE_CMD -f $BASE_FILE"
-
-  if [[ ${#stacks[@]} -eq 0 ]]; then
-    for stack in "${AVAILABLE_STACKS[@]}"; do
-      local file="$COMPOSE_DIR/$stack.yaml"
-      if [[ -f "$file" ]]; then
-        cmd="$cmd -f $file"
-      fi
-    done
-  else
-    for stack in "${stacks[@]}"; do
-      local file="$COMPOSE_DIR/$stack.yaml"
-      if [[ ! -f "$file" ]]; then
-        echo "Error: Unknown stack '$stack'"
-        echo "Available: ${AVAILABLE_STACKS[*]}"
-        exit 1
-      fi
-      cmd="$cmd -f $file"
-    done
-  fi
-
-  echo "$cmd"
+# Print the service names defined in the given stacks (nothing = all services)
+# ponytail: naive YAML scan of 2-space keys under `services:`, swap for yq if files get fancier
+resolve_services() {
+  for stack in "$@"; do
+    local file="$COMPOSE_DIR/$stack.yaml"
+    if [[ ! -f "$file" ]]; then
+      echo "Error: Unknown stack '$stack'" >&2
+      echo "Available: ${AVAILABLE_STACKS[*]}" >&2
+      exit 1
+    fi
+    awk '/^services:/ {s=1; next} /^[^ #]/ {s=0} s && /^  [A-Za-z0-9_.-]+:/ {sub(/:.*/, ""); print $1}' "$file"
+  done
 }
 
-ensure_network_and_volumes() {
-  $CONTAINER_ENGINE network inspect harbor >/dev/null 2>&1 || $CONTAINER_ENGINE network create harbor
-  $CONTAINER_ENGINE volume inspect valkey-data >/dev/null 2>&1 || $CONTAINER_ENGINE volume create valkey-data
-  $CONTAINER_ENGINE volume inspect postgres-data >/dev/null 2>&1 || $CONTAINER_ENGINE volume create postgres-data
-  $CONTAINER_ENGINE volume inspect rabbitmq-data >/dev/null 2>&1 || $CONTAINER_ENGINE volume create rabbitmq-data
-  $CONTAINER_ENGINE volume inspect grafana-data >/dev/null 2>&1 || $CONTAINER_ENGINE volume create grafana-data
-  $CONTAINER_ENGINE volume inspect rustfs-data >/dev/null 2>&1 || $CONTAINER_ENGINE volume create rustfs-data
-  $CONTAINER_ENGINE volume inspect caddy-data >/dev/null 2>&1 || $CONTAINER_ENGINE volume create caddy-data
-  $CONTAINER_ENGINE volume inspect caddy-config >/dev/null 2>&1 || $CONTAINER_ENGINE volume create caddy-config
+# Run a compose subcommand against the base file: compose <subcommand> [args...]
+compose() {
+  $COMPOSE_CMD -f "$BASE_FILE" "$@"
 }

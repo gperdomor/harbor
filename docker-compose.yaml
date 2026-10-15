@@ -1,0 +1,24 @@
+# Harbor - Base Compose File
+#
+# Usage:
+#   Run everything:        docker compose up -d
+#   Run specific services: docker compose up -d traefik postgres adminer
+#
+# Each stack lives in compose/<stack>.yaml and must be listed under `include`.
+# Traefik is required for the web dashboards and for Valkey (TCP on 6379).
+#
+# Or use mise tasks (stack = file name in compose/):
+#   mise run up traefik postgres
+#   mise run down
+
+name: harbor-stack
+
+include:
+  - compose/traefik.yaml
+  - compose/valkey.yaml
+  - compose/postgres.yaml
+  - compose/rabbitmq.yaml
+  - compose/observability.yaml
+  - compose/openobserve.yaml
+  - compose/mailpit.yaml
+  - compose/rustfs.yaml

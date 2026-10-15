@@ -5,5 +5,6 @@ set -euo pipefail
 TASK_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 source "$TASK_DIR/../helpers/compose.sh"
 
-cmd=$(build_compose_cmd "$@")
-eval "$cmd ps"
+services=$(resolve_services "$@")
+# shellcheck disable=SC2086 # word-split service names on purpose
+compose ps $services
